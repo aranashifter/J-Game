@@ -27,11 +27,12 @@ canvas{display:block;width:100%;height:100%}
  <div class="b" id="bR" style="right:20px;bottom:24px">RUN</div>
 </div>
 <div id="start"><h1>Jahidul Islam – City Game</h1>
-<p><b>PC:</b> WASD move · Shift run · Space jump · F or click = punch · E = enter/exit car · drag mouse = look<br>
+<p><b>PC:</b> WASD move · Shift run · Space jump · F or click = punch · E = enter/exit car · click game once, then move mouse = look<br>
 In car: W/S gas/brake · A/D steer · Space handbrake<br><b>Phone:</b> joystick + buttons · drag screen to look</p>
 <button id="go">PLAY</button></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
@@ -103,16 +104,35 @@ function man(shirt,pants,skin,map,hairCol){
  S.add(g);return o}
 
 const P=man(0xf1eff2,0x2b2f3a,0xa8714a,headTexture(null),0x15110e);
-P.pos=P.g.position;P.pos.set(6,0,6);P.h=0;P.vy=0;P.hp=100;P.ph=0;P.pt=0;P.hitDone=false;
+P.pos=P.g.position;P.pos.set(6,0,6);P.h=0;P.vx=0;P.vz=0;P.vy=0;P.hp=100;P.ph=0;P.pt=0;P.hitDone=false;
 const img=new Image();img.onload=()=>{P.head.material.map=headTexture(img);P.head.material.needsUpdate=true};img.src='face.jpg';
+const AB={},_q=new THREE.Quaternion(),_p=new THREE.Quaternion(),_a=new THREE.Vector3();
+function swing(k,ang){const b=AB[k];if(!b)return;b.parent.getWorldQuaternion(_p);P.g.getWorldQuaternion(_q);_a.set(1,0,0).applyQuaternion(_q);
+ const rw=new THREE.Quaternion().setFromAxisAngle(_a,ang);b.quaternion.copy(_p.clone().invert().multiply(rw).multiply(_p).multiply(b.userData.base))}
+new THREE.GLTFLoader().load('avatar.glb',gl=>{
+ const m=gl.scene,h=new THREE.Group(),V3=THREE.Vector3,Q=THREE.Quaternion;
+ P.g.children.slice().forEach(o=>o.visible=false);
+ let bb=new THREE.Box3().setFromObject(m);const sc=1.8/(bb.max.y-bb.min.y);m.scale.setScalar(sc);
+ bb=new THREE.Box3().setFromObject(m);m.position.y-=bb.min.y;h.add(m);P.g.add(h);P.g.updateMatrixWorld(true);
+ m.traverse(o=>{if(o.isMesh)o.frustumCulled=false;if(!o.isBone)return;
+  const n=o.name.toLowerCase().replace(/mixamorig|[:_.\s]/g,'');let k=null;
+  if(/^left(upleg|upperleg|thigh)$/.test(n))k='legL';else if(/^right(upleg|upperleg|thigh)$/.test(n))k='legR';
+  else if(/^left(arm|upperarm)$/.test(n))k='armL';else if(/^right(arm|upperarm)$/.test(n))k='armR';
+  if(k)AB[k]=o});
+ for(const k of['armL','armR']){const b=AB[k];if(!b)continue;const c=b.children.find(x=>x.isBone);if(!c)continue;
+  b.updateWorldMatrix(true,true);const d=c.getWorldPosition(new V3()).sub(b.getWorldPosition(new V3())).normalize();
+  const q=new Q().setFromUnitVectors(d,new V3(0,-1,0)),pq=b.parent.getWorldQuaternion(new Q()),wq=b.getWorldQuaternion(new Q());
+  b.quaternion.copy(pq.invert().multiply(q.multiply(wq)))}
+ for(const k in AB)AB[k].userData.base=AB[k].quaternion.clone();
+ say('Your 3D avatar loaded!',3)},undefined,()=>console.log('avatar.glb not found - using built-in character'));
 
 const E=[];
 for(let i=0;i<9;i++){
  const e=man(0xb32020,0x333333,[0x8d5a3b,0xb98560,0x7a4b30][i%3],null,0x120d0a);
- e.hp=3;e.dead=0;e.cd=0;e.ph=Math.random()*9;e.h=0;e.hit=0;respawn(e);E.push(e)}
+ e.hp=3;e.dead=0;e.cd=0;e.ph=Math.random()*9;e.h=0;e.hit=0;e.kv=new THREE.Vector3();e.vy=0;respawn(e);E.push(e)}
 function respawn(e){
  do{e.g.position.set((Math.random()-.5)*340,0,(Math.random()-.5)*340)}while(e.g.position.distanceTo(P.pos)<50||collide(e.g.position,1));
- e.hp=3;e.dead=0;e.g.rotation.set(0,0,0);e.g.visible=true}
+ e.kv.set(0,0,0);e.vy=0;e.hp=3;e.dead=0;e.g.rotation.set(0,0,0);e.g.visible=true}
 
 const CARS=[];
 function makeCar(color,x,z,h){
@@ -123,7 +143,7 @@ function makeCar(color,x,z,h){
   const w=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.3,14),mat(0x111111));w.rotation.z=Math.PI/2;w.position.set(a,.42,b);g.add(w)}
  g.add(box(.5,.2,.1,0xffffcc,.7,.8,2.2));g.add(box(.5,.2,.1,0xffffcc,-.7,.8,2.2));
  g.position.set(x,0,z);g.rotation.y=h;S.add(g);
- const c={g,h,v:0};CARS.push(c)}
+ g.rotation.order='YXZ';const c={g,h,v:0,vx:0,vz:0};CARS.push(c)}
 makeCar(0xd62828,3.5,12,0);makeCar(0x2a6fdb,-3.5,-40,Math.PI);makeCar(0xf4a300,63.5,20,0);
 makeCar(0x2e9e5b,-56.5,60,0);makeCar(0x8e44ad,3.5,90,0);makeCar(0xeeeeee,-123.5,-30,Math.PI);
 
@@ -135,6 +155,8 @@ let drag=null;const cv=$('c');
 cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);if(e.pointerType=='mouse'&&playing)punch()});
 cv.addEventListener('pointermove',e=>{if(!drag)return;yaw-=(e.clientX-drag.x)*.006;pitch=Math.max(.05,Math.min(1.1,pitch+(e.clientY-drag.y)*.004));drag={x:e.clientX,y:e.clientY}});
 cv.addEventListener('pointerup',()=>drag=null);
+cv.addEventListener('click',()=>{if(playing&&matchMedia('(pointer:fine)').matches&&!document.pointerLockElement)cv.requestPointerLock()});
+addEventListener('mousemove',e=>{if(document.pointerLockElement){yaw-=e.movementX*.0025;pitch=Math.max(.05,Math.min(1.1,pitch+e.movementY*.002))}});
 if('ontouchstart'in window||navigator.maxTouchPoints>0){
  $('touch').style.display='block';
  const st=$('stick'),kn=$('knob');let sid=null;
@@ -161,6 +183,7 @@ let score=0;
 function killE(e){e.dead=1;e.dt=0;score+=10;$('sc').textContent=score}
 
 /* ---------- LOOP ---------- */
+const camT=new THREE.Vector3();
 const clock=new THREE.Clock(),V=new THREE.Vector3();
 function angLerp(a,b,t){let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t}
 function loop(){
@@ -172,36 +195,42 @@ function loop(){
    const f=new THREE.Vector2(Math.sin(yaw),Math.cos(yaw)),r=new THREE.Vector2(-Math.cos(yaw),Math.sin(yaw));
    const mx=f.x*fw+r.x*rt,mz=f.y*fw+r.y*rt,ml=Math.hypot(mx,mz);
    const sp=(K.ShiftLeft||run)?10:5.5;
-   if(ml>.05){const n=Math.min(1,ml);P.pos.x+=mx/ml*sp*n*dt;P.pos.z+=mz/ml*sp*n*dt;P.h=angLerp(P.h,Math.atan2(mx,mz),10*dt);P.ph+=sp*dt*1.7}
+   const n=Math.min(1,ml),tx=ml>.05?mx/ml*sp*n:0,tz=ml>.05?mz/ml*sp*n:0,ac=P.pos.y>0?3:11;
+   P.vx+=(tx-P.vx)*Math.min(1,ac*dt);P.vz+=(tz-P.vz)*Math.min(1,ac*dt);
+   P.pos.x+=P.vx*dt;P.pos.z+=P.vz*dt;const spd=Math.hypot(P.vx,P.vz);
+   if(spd>.5){P.h=angLerp(P.h,Math.atan2(P.vx,P.vz),12*dt);P.ph+=spd*dt*1.7}
    if(K.Space&&P.pos.y<=0){P.vy=8}
    P.vy-=24*dt;P.pos.y=Math.max(0,P.pos.y+P.vy*dt);if(P.pos.y==0&&P.vy<0)P.vy=0;
    collide(P.pos,.6);P.g.rotation.y=P.h;
-   const mvg=ml>.05?Math.sin(P.ph)*.9:0;P.legL.rotation.x=mvg;P.legR.rotation.x=-mvg;P.armL.rotation.x=-mvg*.8;P.armR.rotation.x=mvg*.8;
+   const mvg=Math.min(1,spd/5)*Math.sin(P.ph)*.9;P.legL.rotation.x=mvg;P.legR.rotation.x=-mvg;P.armL.rotation.x=-mvg*.8;P.armR.rotation.x=mvg*.8;
    if(P.pt>0){P.pt-=dt;const s=Math.sin((1-P.pt/.4)*Math.PI);P.armR.rotation.x=-Math.PI/2*s;P.armL.rotation.x=0;
     if(!P.hitDone&&P.pt<.22){P.hitDone=true;for(const e of E){if(e.dead)continue;
      V.set(e.g.position.x-P.pos.x,0,e.g.position.z-P.pos.z);const d=V.length();
-     if(d<2.6&&(V.x*Math.sin(P.h)+V.z*Math.cos(P.h))/d>.3){e.hp--;e.hit=.25;e.g.position.addScaledVector(V.normalize(),1.2);if(e.hp<=0)killE(e)}}}}
+     if(d<2.6&&(V.x*Math.sin(P.h)+V.z*Math.cos(P.h))/d>.3){e.hp--;e.hit=.25;e.kv.copy(V.normalize()).multiplyScalar(9);if(e.hp<=0){killE(e);e.vy=4}}}}}
   }else{
    const c=inCar,th=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)-joy.y;
    const st=(K.KeyA||K.ArrowLeft?1:0)-(K.KeyD||K.ArrowRight?1:0)-joy.x;
-   c.v+=th*(th*c.v<0?40:20)*dt;if(!th)c.v*=1-1.2*dt;if(K.Space)c.v*=1-4*dt;
-   c.v=Math.max(-9,Math.min(32,c.v));
-   c.h+=st*1.7*dt*Math.max(-1,Math.min(1,c.v/6));
-   c.g.position.x+=Math.sin(c.h)*c.v*dt;c.g.position.z+=Math.cos(c.h)*c.v*dt;
-   if(collide(c.g.position,2.2))c.v*=-.35;
-   c.g.rotation.y=c.h;P.pos.copy(c.g.position);
-   for(const e of E)if(!e.dead&&e.g.position.distanceTo(c.g.position)<2.8&&Math.abs(c.v)>7){e.hp=0;killE(e)}
+   c.h+=st*1.8*dt*Math.max(-1,Math.min(1,c.v/6))*(K.Space?1.6:1);
+   const fx=Math.sin(c.h),fz=Math.cos(c.h);let v=c.vx*fx+c.vz*fz,l=-c.vx*fz+c.vz*fx;
+   v+=th*(th*v<0?40:22)*dt;if(!th)v*=1-.8*dt;if(K.Space)v*=1-2.5*dt;
+   v=Math.max(-10,Math.min(34,v));l*=Math.exp(-(K.Space?1.2:7)*dt);
+   c.vx=fx*v-fz*l;c.vz=fz*v+fx*l;c.v=v;
+   c.g.position.x+=c.vx*dt;c.g.position.z+=c.vz*dt;
+   if(collide(c.g.position,2.2)){c.vx*=-.3;c.vz*=-.3;c.v*=-.3;say('Crash!',.6)}
+   c.g.rotation.y=c.h;c.g.rotation.z=Math.max(-.12,Math.min(.12,l*.012));c.g.rotation.x=-th*.03;P.pos.copy(c.g.position);
+   for(const e of E)if(!e.dead&&e.g.position.distanceTo(c.g.position)<2.8&&Math.abs(c.v)>7){e.hp=0;killE(e);e.kv.set(c.vx*1.1,0,c.vz*1.1);e.vy=7}
    yaw=angLerp(yaw,c.h,1.5*dt);
   }
+  if(!inCar){P.g.updateMatrixWorld(true);swing('legL',P.legL.rotation.x);swing('legR',P.legR.rotation.x);swing('armL',P.armL.rotation.x);swing('armR',P.armR.rotation.x)}
   for(const e of E){
-   if(e.dead){e.dt+=dt;e.g.rotation.x=Math.min(1.5,e.dt*4);if(e.dt>6)respawn(e);continue}
+   if(e.dead){e.dt+=dt;e.g.rotation.x=Math.min(1.5,e.dt*4);const q=e.g.position;q.x+=e.kv.x*dt;q.z+=e.kv.z*dt;e.vy-=24*dt;q.y=Math.max(0,q.y+e.vy*dt);if(q.y==0){e.vy=0;e.kv.multiplyScalar(Math.exp(-6*dt))}collide(q,.6);if(e.dt>6)respawn(e);continue}
    if(e.hit>0){e.hit-=dt;e.armR.rotation.x=0}
    V.set(P.pos.x-e.g.position.x,0,P.pos.z-e.g.position.z);const d=V.length();let mv=0;
    if(d<30&&d>1.6){e.g.position.addScaledVector(V.normalize(),3.6*dt);e.h=angLerp(e.h,Math.atan2(V.x,V.z),8*dt);mv=1}
    else if(d<=1.6){e.h=angLerp(e.h,Math.atan2(V.x,V.z),8*dt);e.cd-=dt;
     e.armR.rotation.x=-Math.PI/2*Math.max(0,Math.sin(e.cd*Math.PI));
     if(e.cd<=0){e.cd=1;if(!inCar){P.hp-=7;$('hpb').style.width=Math.max(0,P.hp)+'%'}}}
-   collide(e.g.position,.6);e.g.rotation.y=e.h;e.ph+=dt*6;
+   e.g.position.addScaledVector(e.kv,dt);e.kv.multiplyScalar(Math.exp(-6*dt));collide(e.g.position,.6);e.g.rotation.y=e.h;e.ph+=dt*6;
    const s=mv?Math.sin(e.ph)*.8:0;e.legL.rotation.x=s;e.legR.rotation.x=-s;
    if(d>1.6){e.armL.rotation.x=-s;e.armR.rotation.x=s}
   }
@@ -210,7 +239,8 @@ function loop(){
   if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').textContent=''}
  }
  const tg=inCar?inCar.g.position:P.pos,dist=inCar?11:7.5;
- cam.position.set(tg.x-Math.sin(yaw)*Math.cos(pitch)*dist,tg.y+2+Math.sin(pitch)*dist,tg.z-Math.cos(yaw)*Math.cos(pitch)*dist);
+ camT.set(tg.x-Math.sin(yaw)*Math.cos(pitch)*dist,tg.y+2+Math.sin(pitch)*dist,tg.z-Math.cos(yaw)*Math.cos(pitch)*dist);
+ cam.position.lerp(camT,1-Math.exp(-14*dt));
  cam.lookAt(tg.x,tg.y+(inCar?1.2:1.9),tg.z);
  R.render(S,cam);
 }
